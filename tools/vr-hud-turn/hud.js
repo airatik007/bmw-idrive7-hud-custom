@@ -16,7 +16,7 @@ function createHud(client, fragmentShader, log, opts) {
     let ready = false;
     let check = null;
     let visible = 0;
-    const sent = { u_left: null, u_right: null, u_y: null, u_margin: null, u_pair_x: null, u_size: null, u_r: null, u_g: null, u_b: null };
+    const sent = { u_left: null, u_right: null, u_y: null, u_margin: null, u_pair_x: null, u_gap: null, u_size: null, u_r: null, u_g: null, u_b: null };
     let geom = null, rgb = null;
 
     function sendValue(name, v) {
@@ -31,6 +31,7 @@ function createHud(client, fragmentShader, log, opts) {
             sendValue('u_margin', geom.margin);
             sendValue('u_pair_x', geom.pair_x || 0);
             sendValue('u_size', geom.size);
+            sendValue('u_gap', geom.gap || 0);
         }
         if (rgb) {
             sendValue('u_r', rgb[0]);
@@ -81,7 +82,7 @@ function createHud(client, fragmentShader, log, opts) {
         },
         /* where the arrows are: { y, margin, size }, px of the 800 x 480 canvas; kept until the layer is there */
         setGeometry(g) {
-            geom = { y: g.y, margin: g.margin, pair_x: g.pair_x || 0, size: g.size };
+            geom = { y: g.y, margin: g.margin, pair_x: g.pair_x || 0, gap: g.gap || 0, size: g.size };
             sendGeometry();
         },
         /* the arrows' colour, [r, g, b] 0-1 (the brightness in it); kept until the layer is there */

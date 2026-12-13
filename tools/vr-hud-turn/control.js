@@ -27,9 +27,11 @@ function createHandler(cfg, deps) {
             return Promise.resolve(deps.share()).then((x) => (x && x.url ? 'share ' + x.url : 'error ' + (x && x.error ? x.error : 'share')),
                 (e) => 'error ' + (e && e.message ? e.message : e));
         }
+        if (text === 'status' && deps.status) { deps.reload(); return Promise.resolve('status ' + JSON.stringify(deps.status())); }
         const m = /^show(?: (sport|normal))?$/.exec(text);
         if (!m) return Promise.resolve('error unknown command');
         deps.reload();
+        if (deps.enabled && !deps.enabled()) return Promise.resolve('disabled');
         const speed = deps.speedKmh();
         if (speed !== null && speed >= cfg.show_max_kmh) return Promise.resolve('moving');
         return Promise.resolve('ok ' + deps.show(m[1] || null));

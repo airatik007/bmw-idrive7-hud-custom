@@ -18,6 +18,7 @@ const MANIFEST = {
     proxies: {
         'de.bmw.body.Light': { attributes: { StatusFunctionsIndicators: 's', StatusFunctionsIndicators2: 's' }, instances: '1' },
         'de.bmw.infotainment.drivingexcitement.FES': { attributes: { statusFESVehicleDynamicSwitchHMI: 'rs' }, instances: '1' },
+        'de.bmw.infrastructure.VehicleInformation': { attributes: { statusGearboxDrive: 'rs', DataPowerTrain2: 'rs' }, instances: '1' },
         'de.bmw.infotainment.vehicle.Vehicle2': { attributes: { statusCarSpeed2: 'rs' }, instances: '1' },
     },
 };
@@ -40,14 +41,27 @@ function generate(catalogPath, outDir, deps) {
     if (!deps.existsSync(outDir)) deps.mkdirSync(outDir);
     let n = 0;
     Object.keys(MANIFEST.proxies).forEach((iface) => {
-        let ifs;
-        try {
-            const one = {};
-            one[iface] = MANIFEST.proxies[iface];
-            ifs = deps.generator.generate(db, { proxies: one });
-        } catch (e) {
-            if (iface === MUST) throw e;
-            if (deps.log) deps.log('oapgen: ' + iface + ' left out: ' + String(e && e.message ? e.message : e).split('\n')[0]);
+        let ifs, failure;
+        const full = MANIFEST.proxies[iface];
+        // Firmware may expose only one of the two gearbox fields. Try each separately
+        // after the full manifest; keep all other interfaces independent.
+        const candidates = [full];
+        if (iface === 'de.bmw.infrastructure.VehicleInformation') {
+            Object.keys(full.attributes).forEach((field) => {
+                const attributes = {}; attributes[field] = full.attributes[field];
+                candidates.push({ attributes, instances: full.instances });
+            });
+        }
+        for (const candidate of candidates) {
+            try {
+                const one = {}; one[iface] = candidate;
+                ifs = deps.generator.generate(db, { proxies: one });
+                break;
+            } catch (e) { failure = e; }
+        }
+        if (!ifs) {
+            if (iface === MUST) throw failure;
+            if (deps.log) deps.log('oapgen: ' + iface + ' left out: ' + String(failure && failure.message ? failure.message : failure).split('\n')[0]);
             return;
         }
         Object.keys(ifs).forEach((id) => {

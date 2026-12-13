@@ -34,7 +34,7 @@ const control = require('./control');
 const { createRecorder } = require('./recorder');
 const { createShare } = require('./share');
 
-const VERSION = '0.2.2';
+const VERSION = '0.2.4';
 
 const LIGHT = 'de.bmw.body.Light';
 const FES = 'de.bmw.infotainment.drivingexcitement.FES';
@@ -67,7 +67,7 @@ async function run(deps) {
     const blinker = createBlinker(cfg);
     const hud = createHud(deps.client, shader(), log, { setTimeout: deps.setTimeout, clearTimeout: deps.clearTimeout });
     const gearHud = createGearHud(deps.client, log);
-    let currentGear = null;
+    let currentGear = null, gearSource = null;
     const readApp = () => (deps.appSettings ? deps.appSettings() : {});
     const lastRaw = {};
     let timer = null, staleTimer = null;
@@ -79,7 +79,7 @@ async function run(deps) {
     function place(t) {
         const p = config.placement(cfg, showing(t) && showWhich ? showWhich : driveMode, app);
         const rgb = config.look(cfg, app);
-        const text = 'y ' + p.y + ' margin ' + p.margin + ' size ' + p.size + ' color ' + rgb.join(',');
+        const text = 'y ' + p.y + ' margin ' + p.margin + ' pair_x ' + p.pair_x + ' gap ' + p.gap + ' size ' + p.size + ' color ' + rgb.join(',');
         if (text !== lastPlace) {
             lastPlace = text;
             log('place ' + text + ' (' + (driveMode || 'mode unknown') + ')');
@@ -96,8 +96,8 @@ async function run(deps) {
         const show = showing(t);
         place(t);
         hud.show(show ? { left: true, right: true } : blinker.state(t));
-        hud.setActive(blinker.direction() !== 'none' || cfg.test_pattern || show);
-        gearHud.update(currentGear, app);
+        hud.setActive(app.hud_enabled === true && (blinker.direction() !== 'none' || cfg.test_pattern || show));
+        gearHud.update(currentGear, config.gearPlacement(show && showWhich ? showWhich : driveMode, app));
         if (timer !== null) deps.clearTimeout(timer);
         timer = null;
         let next = blinker.nextChange(t);
@@ -154,6 +154,16 @@ async function run(deps) {
         update();
     }
 
+    function onGear(field, payload) {
+        const raw = JSON.stringify(payload);
+        const line = 'VehicleInformation.' + field + ' ' + raw;
+        if (lastRaw[field] !== raw) { lastRaw[field] = raw; log(line); } else trace(line);
+        const decoded = field === 'DataPowerTrain2' ? gearSignal.decodeSelection(payload) : gearSignal.decode(payload);
+        if (decoded || gearSource === field) { currentGear = decoded; gearSource = field; }
+        trace('gear decoded ' + field + ' ' + JSON.stringify(decoded));
+        update();
+    }
+
     function onMode(payload) {
         let raw;
         try { raw = JSON.stringify(payload); } catch (e) { raw = String(payload); }
@@ -172,6 +182,7 @@ async function run(deps) {
         const v = payload !== null && typeof payload === 'object' ? payload.speedVehicleCentreOfGravity : payload;
         const before = speedKmh === null ? null : Math.round(speedKmh);
         speedKmh = typeof v === 'number' && isFinite(v) && v >= 0 && v < 65535 ? v * 0.015625 : null;
+        if (showUntil > now() && (speedKmh === null || speedKmh >= cfg.show_max_kmh)) { showUntil = 0; update(); }
         const after = speedKmh === null ? null : Math.round(speedKmh);
         if (after !== before) trace('speed ' + (after === null ? 'none' : after + ' km/h') + ' at ' + Math.round(now()));
     }
@@ -181,6 +192,7 @@ async function run(deps) {
         if (!recorder) return { on: false, sec: 0, bytes: 0 };
         if (cmd === 'start') {
             recorder.start(['vr-hud-turn ' + VERSION, 'config ' + JSON.stringify(cfg), 'app settings ' + JSON.stringify(app),
+                'gear ' + JSON.stringify(currentGear) + ' source ' + gearSource,
                 'mode ' + (driveMode || 'unknown') + ', direction ' + blinker.direction() + ', place ' + lastPlace]);
             log('recording started');
         } else if (cmd === 'stop') recorder.stop('button');
@@ -217,7 +229,10 @@ async function run(deps) {
     hud.start();
     gearHud.start();
     update();
-    const handle = control.createHandler(cfg, { speedKmh: () => speedKmh, reload, show, rec,
+    const handle = control.createHandler(cfg, {
+        enabled: () => app.hud_enabled === true,
+        status: () => ({ version: VERSION, enabled: app.hud_enabled === true, gear: currentGear, mode: driveMode }),
+        speedKmh: () => speedKmh, reload, show, rec,
         share: deps.share ? () => deps.share.open() : null });
     if (deps.listen) deps.listen((line) => handle(line).then((reply) => { log('app: ' + line + ' -> ' + reply); return reply; }));
     await watch(LIGHT, {
@@ -225,9 +240,10 @@ async function run(deps) {
         StatusFunctionsIndicators2: (p) => onLight('StatusFunctionsIndicators2', p),
     }, onAvailability);
     await watch(FES, { statusFESVehicleDynamicSwitchHMI: onMode });     // gone: the last mode stays
-    await watch(GEAR_IFACE, { statusGearboxDrive: (p) => { currentGear = gearSignal.decode(p); update(); } }, (available) => { if (!available) { currentGear = null; update(); } });
-    await watch(V2, { statusCarSpeed2: onSpeed }, (a) => { if (!a) speedKmh = null; });
-    return { onLight, onAvailability, onMode, onSpeed, handle };
+    await watch(GEAR_IFACE, { statusGearboxDrive: (p) => onGear('statusGearboxDrive', p),
+        DataPowerTrain2: (p) => onGear('DataPowerTrain2', p) }, (available) => { if (!available) { currentGear = null; update(); } });
+    await watch(V2, { statusCarSpeed2: onSpeed }, (a) => { if (!a) onSpeed(null); });
+    return { onLight, onAvailability, onMode, onSpeed, onGear, handle };
 }
 
 /* Start, trying again in this process every BOOT_RETRY_MS while something it needs is missing (cluster-render's
