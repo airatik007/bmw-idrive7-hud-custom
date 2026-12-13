@@ -22,8 +22,13 @@ function triangles(cfg) {
         [[x0, y0], [x1, y0], [x1, y1]],
         [[x0, y0], [x1, y1], [x0, y1]],
     ];
-    const right = left.map((tri) => tri.map((p) => [W - p[0], p[1]]));
-    return { left, right };
+    const paired = cfg.pair_x > 0.5;
+    const shiftL = paired ? cfg.pair_x - m : 0;
+    const tipR = paired ? cfg.pair_x + 2 * (head + shaft) + cfg.gap : W - m;
+    return {
+        left: left.map((tri) => tri.map((p) => [p[0] + shiftL, p[1]])),
+        right: left.map((tri) => tri.map((p) => [tipR - (p[0] - m), p[1]])),
+    };
 }
 
 /* which side of the edge a -> b the point is on; 0 on the edge */
@@ -59,6 +64,7 @@ function shader() {
         'uniform float u_y;',
         'uniform float u_margin;',
         'uniform float u_pair_x;',
+        'uniform float u_gap;',
         'uniform float u_size;',
         'uniform float u_r;',
         'uniform float u_g;',
@@ -89,7 +95,8 @@ function shader() {
         'void main() {',
         '    vec2 p = v_uv * vec2(' + f(W) + ', ' + f(H) + ');',
         '    float shiftL = u_pair_x > 0.5 ? u_pair_x - u_margin : 0.0;',
-        '    float shiftR = u_pair_x > 0.5 ? (' + f(W) + ' - u_margin) - (u_pair_x + u_size * 1.65) : 0.0;',
+        '    float extent = floor(u_size * 0.55 + 0.5) + floor(u_size * 0.5 + 0.5);',
+        '    float shiftR = u_pair_x > 0.5 ? u_pair_x + 2.0 * extent + u_gap - (' + f(W) + ' - u_margin) : 0.0;',
         '    bool l = u_left > 0.5 && arrow(vec2(p.x - shiftL, p.y));',
         '    bool r = u_right > 0.5 && arrow(vec2(' + f(W) + ' - (p.x - shiftR), p.y));',
         '    gl_FragColor = (l || r) ? vec4(u_r, u_g, u_b, 1.0) : vec4(0.0);',

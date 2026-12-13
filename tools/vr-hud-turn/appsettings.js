@@ -13,11 +13,13 @@ const OAP_ROOT = '/var/opt/public/oap';
 const isInt = (lo, hi) => (v) => Number.isInteger(v) && v >= lo && v <= hi;
 const COLOR_NAMES = ['green', 'white', 'yellow', 'orange', 'blue'];     // config.js COLORS
 const KEYS = {
+    hud_enabled: [(v) => typeof v === 'boolean', false],
     gear_enabled: [(v) => typeof v === 'boolean', true],
     gear_x: [isInt(40, 350), 190],
     gear_y: [isInt(80, 400), 220],
+    gear_y_sport: [isInt(80, 400), 220],
     gear_size: [isInt(15, 60), 28],
-    pair_x: [isInt(0, 640), 0], // 0 legacy; otherwise left arrow tip X, right arrow beside it
+    pair_x: [isInt(0, 640), 500], // 0 legacy; otherwise left arrow tip X, right arrow beside it
     up: [isInt(-200, 200), 0],          // px higher on the HUD
     up_sport: [isInt(-200, 200), 0],    // the same in Sport
     wide: [isInt(-150, 150), 0],        // px further apart (towards the edges)

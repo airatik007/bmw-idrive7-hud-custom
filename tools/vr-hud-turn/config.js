@@ -72,11 +72,16 @@ const offset = (o, k, dflt) => (o && Number.isInteger(o[k]) ? o[k] : dflt);
 function placement(cfg, mode, app) {
     const sport = mode === 'sport';
     const up = offset(app, sport ? 'up_sport' : 'up', 0);
+    const requested = offset(app, 'pair_x', 500);
+    const size = clamp(Math.round(cfg.size * offset(app, 'scale', 100) / 100), 20, requested === 0 ? 400 : 80);
+    const extent = Math.round(size * 0.55) + Math.round(size * 0.5);
+    const gap = clamp(Math.round(size * 0.6) + 2 * offset(app, 'wide', 0), 4, requested === 0 ? 800 : 320 - 2 * extent);
+    const span = 2 * extent + gap;
     return {
-        y: clamp((sport ? cfg.y_sport : cfg.y) - up, 0, 480),
+        y: clamp((sport ? cfg.y_sport : cfg.y) - up, size / 2, 480 - size / 2),
         margin: clamp(cfg.margin - offset(app, 'wide', 0), 0, 300),
-        size: clamp(Math.round(cfg.size * offset(app, 'scale', 100) / 100), 20, 400),
-        pair_x: offset(app, 'pair_x', 0),
+        size, gap,
+        pair_x: requested === 0 ? 0 : clamp(requested, 480, 800 - span),
     };
 }
 
@@ -97,4 +102,13 @@ function look(cfg, app) {
     return base.map((v) => Math.round(clamp(v * k, 0, 1) * 1000) / 1000);
 }
 
-module.exports = { DEFAULTS, COLORS, merge, load, placement, look };
+// Separate gear heights; all values have already been validated by appsettings.
+function gearPlacement(mode, app) {
+    const size = offset(app, 'gear_size', 28);
+    return Object.assign({ gear_x: 190, gear_y: 220, gear_size: 28 }, app, {
+        gear_x: Math.min(offset(app, 'gear_x', 190), Math.floor(350 - 17 * size / 7)),
+        gear_y: offset(app, mode === 'sport' ? 'gear_y_sport' : 'gear_y', 220),
+    });
+}
+
+module.exports = { gearPlacement, DEFAULTS, COLORS, merge, load, placement, look };
