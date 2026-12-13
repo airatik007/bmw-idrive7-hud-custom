@@ -153,7 +153,7 @@
       "key": "pair_x",
       "label": "Стрелки справа: X, px (0 = обычный режим)",
       "type": "number",
-      "default": 500
+      "default": 500,
       "steps": [
         0,
         400,
