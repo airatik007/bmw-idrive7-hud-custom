@@ -32,6 +32,8 @@ mgu.run({
 
         ui.text('STATUS', '');
         ui.text('URL', '');
+        ui.onClick('BTN_STATUS', () => ask('status'));
+        ask('status');
         ui.onClick('BTN_SHOW', () => ask('show'));
         ui.onClick('BTN_REC_START', () => ask('rec start'));
         ui.onClick('BTN_REC_STOP', () => ask('rec stop'));

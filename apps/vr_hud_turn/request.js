@@ -34,6 +34,7 @@ function request(line, connect, timeoutMs) {
 }
 
 const TEXT = {
+    disabled: 'Наложение выключено. Включите его в настройках для теста на стоянке.',
     'ok normal': 'Стрелки горят 15 с',
     'ok sport': 'Стрелки горят 15 с на высоте Sport',
     moving: 'Сохранено. Стрелки показываются только на стоянке',
@@ -44,6 +45,13 @@ const TEXT = {
 
 /* the status line for an answer */
 function statusText(reply) {
+    if (/^status /.test(reply)) {
+        try {
+            const st = JSON.parse(reply.slice(7));
+            const gear = st.gear ? st.gear.stage + (st.gear.stage === 'D' ? st.gear.number : '') : 'нет сигнала';
+            return 'Сервис ' + st.version + ' | HUD ' + (st.enabled ? 'вкл' : 'выкл') + ' | ' + gear + ' | ' + (st.mode || 'режим неизвестен');
+        } catch (e) { return 'Ошибка статуса сервиса'; }
+    }
     if (Object.prototype.hasOwnProperty.call(TEXT, reply)) return TEXT[reply];
     const on = /^rec on (\d+) \d+$/.exec(reply);
     if (on) return 'Идёт запись лога, ' + Math.floor(Number(on[1]) / 60) + ' мин. Покатайтесь с поворотниками, потом остановите';
