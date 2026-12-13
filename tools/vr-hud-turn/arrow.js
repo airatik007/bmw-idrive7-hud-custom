@@ -89,7 +89,7 @@ function shader() {
         'void main() {',
         '    vec2 p = v_uv * vec2(' + f(W) + ', ' + f(H) + ');',
         '    float shiftL = u_pair_x > 0.5 ? u_pair_x - u_margin : 0.0;',
-        ' float shiftR = u_pair_x > 0.5 ? (u_pair_x + u_size * 1.65) - (' + f(W) + ' - u_margin) : 0.0;',
+        '    float shiftR = u_pair_x > 0.5 ? (' + f(W) + ' - u_margin) - (u_pair_x + u_size * 1.65) : 0.0;',
         '    bool l = u_left > 0.5 && arrow(vec2(p.x - shiftL, p.y));',
         '    bool r = u_right > 0.5 && arrow(vec2(' + f(W) + ' - (p.x - shiftR), p.y));',
         '    gl_FragColor = (l || r) ? vec4(u_r, u_g, u_b, 1.0) : vec4(0.0);',
