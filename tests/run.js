@@ -83,7 +83,11 @@ test('gear proxy generation falls back when one field is absent', () => {
         writeFileSync:(p,v)=>written.push({p,v}), log:(x)=>logs.push(x),
         generator:{generate:(db,m)=>{
             const iface=Object.keys(m.proxies)[0], attrs=m.proxies[iface].attributes;
-            if (iface==='de.bmw.infrastructure.VehicleInformation' && attrs.statusGearboxDrive) throw new Error('not in catalog');
+            if (iface==='de.bmw.infrastructure.VehicleInformation') {
+                Object.keys(attrs).forEach((key)=>assert.strictEqual(attrs[key],'s'));
+                if (attrs.statusGearboxDrive && attrs.DataPowerTrain2) return {};
+                if (attrs.statusGearboxDrive) throw new Error('not in catalog');
+            }
             const result={};result[iface]={fields:attrs};return result;
         }},
     });
@@ -115,7 +119,7 @@ async function integration() {
     result.onSpeed({speedVehicleCentreOfGravity:0});await result.handle('show');
     watches['de.bmw.infotainment.vehicle.Vehicle2'].available(false);assert.strictEqual(client.layers[0].visible,0);
     current.hud_enabled=false;assert.strictEqual(await result.handle('show'),'disabled');
-    assert(/0.2.4/.test(request.statusText(await result.handle('status'))));
+    assert(/0.2.5/.test(request.statusText(await result.handle('status'))));
     console.log('ok integration: subscriptions, settings reload, modes, provider loss, moving preview, disable');
     console.log((checks+1)+' test groups passed on '+process.version);
 }
