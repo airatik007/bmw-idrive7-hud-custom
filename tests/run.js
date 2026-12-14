@@ -76,6 +76,24 @@ test('versions, SOME/IP generation and all tool package files exist', () => {
     assert(oapgen.MANIFEST.proxies['de.bmw.infrastructure.VehicleInformation'].attributes.DataPowerTrain2);
     assert(fs.existsSync(path.join(__dirname,'../kit/tools/build.py')));
 });
+test('Store aliases require one matching HUD client', () => {
+    const code = fs.readFileSync(path.join(__dirname,'../apps/vr_hud_turn/request.js'),'utf8');
+    function resolve(names, body) {
+        return settings.findApp('/oap', settings.APP_ID, {
+            readdirSync:()=>names.map((_,i)=>'oap_'+i),
+            statSync:()=>({gid:13001}),
+            readFileSync:(p)=>p.endsWith('/javascript/request.js') ? body :
+                JSON.stringify({name:names[Number(p.split('/')[2].slice(4))],version:'0.1.5',oapAppSettings:{loggingId:'VRHT'}})
+        });
+    }
+    const id = settings.APP_ID;
+    assert.strictEqual(resolve([id]).gid,13001);
+    assert.strictEqual(resolve([id+'2'],code).dir,'/oap/oap_0');
+    assert.strictEqual(resolve([id+'99'],code).name,id+'99');
+    assert.strictEqual(resolve([id+'2'],'other'),null);
+    assert.strictEqual(resolve([id+'1',id+'100','other'],code),null);
+    assert.strictEqual(resolve([id,id+'2'],code),null);
+});
 test('gear proxy generation falls back when one field is absent', () => {
     const written=[], logs=[];
     const n=oapgen.generate('/catalog','/out', {
@@ -119,7 +137,7 @@ async function integration() {
     result.onSpeed({speedVehicleCentreOfGravity:0});await result.handle('show');
     watches['de.bmw.infotainment.vehicle.Vehicle2'].available(false);assert.strictEqual(client.layers[0].visible,0);
     current.hud_enabled=false;assert.strictEqual(await result.handle('show'),'disabled');
-    assert(/0.2.5/.test(request.statusText(await result.handle('status'))));
+    assert(/0.2.6/.test(request.statusText(await result.handle('status'))));
     console.log('ok integration: subscriptions, settings reload, modes, provider loss, moving preview, disable');
     console.log((checks+1)+' test groups passed on '+process.version);
 }

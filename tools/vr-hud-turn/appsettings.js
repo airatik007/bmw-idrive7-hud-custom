@@ -28,18 +28,38 @@ const KEYS = {
     brightness: [isInt(10, 100), 100],  // %
 };
 
-/* { dir, gid } of the installed app named appId under oapRoot, or null */
-function findApp(oapRoot, appId, fs) {
+// Store assigns suffixes 2..99 when multiple sources publish the same id.
+// Only accept a renamed client with the known 0.1.5 request implementation.
+const CLIENT_HASH = 'b00c94747e4076869377641d049eb63a5514018142b29bbcaa0c935be094f96d';
+function findApp(oapRoot, appId, fs, log) {
+    const matches = [];
     let names;
-    try { names = fs.readdirSync(oapRoot); } catch (e) { return null; }
+    try { names = fs.readdirSync(oapRoot); } catch (e) {
+        if (log) log('vr-hud-turn: scan ' + e.code);
+        return null;
+    }
     for (const n of names.filter((x) => /^oap_\d+$/.test(x)).sort()) {
         const dir = path.join(oapRoot, n);
         try {
-            const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'source', 'package.json'), 'utf8'));
-            if (pkg && pkg.name === appId) return { dir, gid: fs.statSync(dir).gid };
-        } catch (e) { /* not an app, or half written: skip */ }
+            const src = path.join(dir, 'source');
+            const pkg = JSON.parse(fs.readFileSync(path.join(src, 'package.json'), 'utf8'));
+            if (!pkg || typeof pkg.name !== 'string') continue;
+            if (pkg.name !== appId) {
+                if (appId !== APP_ID || !/^vr_hud_turn(?:[2-9]|[1-9][0-9])$/.test(pkg.name)) continue;
+                if (pkg.version !== '0.1.5' || !pkg.oapAppSettings || pkg.oapAppSettings.loggingId !== 'VRHT') continue;
+                const code = fs.readFileSync(path.join(src, 'javascript', 'request.js'), 'utf8');
+                if (require('crypto').createHash('sha256').update(code.replace(/\r\n/g, '\n')).digest('hex') !== CLIENT_HASH) {
+                    if (log) log('vr-hud-turn: unexpected client ' + pkg.name);
+                    continue;
+                }
+            }
+            matches.push({ name: pkg.name, dir, gid: fs.statSync(dir).gid });
+        } catch (e) {
+            if (log && e.code !== 'ENOENT') log('vr-hud-turn: scan ' + n + ' ' + (e.code || e.name));
+        }
     }
-    return null;
+    if (matches.length > 1 && log) log('vr-hud-turn: multiple clients, access disabled');
+    return matches.length === 1 ? matches[0] : null;
 }
 
 /* { up, up_sport, wide, scale, color, brightness } from the app's settings (no app, no file: no offsets) */
