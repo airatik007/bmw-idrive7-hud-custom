@@ -34,7 +34,7 @@ const control = require('./control');
 const { createRecorder } = require('./recorder');
 const { createShare } = require('./share');
 
-const VERSION = '0.2.4';
+const VERSION = '0.2.5';
 
 const LIGHT = 'de.bmw.body.Light';
 const FES = 'de.bmw.infotainment.drivingexcitement.FES';
@@ -289,17 +289,20 @@ function listenForApp(handle, findApp, log) {
     const fs = require('fs'), net = require('net');
     const app = findApp();
     if (!app) log('app ' + appsettings.APP_ID + ' not installed: its socket is root only for now');
-    control.listen(PATHS.sock, app ? app.gid : null, handle, { net, fs }).then(() => {
-        if (app) return;
-        const retry = setInterval(() => {
-            const a = findApp();
-            if (!a) return;
-            clearInterval(retry);
+    control.listen(PATHS.sock, null, handle, { net, fs }).then(() => {
+        // Reinstalling the app can change its group while the service is running.
+        function refreshAccess() {
             try {
-                fs.chownSync(PATHS.sock, 0, a.gid);
-                log('app ' + appsettings.APP_ID + ' found: socket for its group ' + a.gid);
-            } catch (e) { log('socket chown: ' + e); }
-        }, APP_RETRY_MS);
+                const a = findApp();
+                const group = a ? a.gid : 0;
+                const current = fs.statSync(PATHS.sock);
+                if (current.gid !== group) fs.chownSync(PATHS.sock, 0, group);
+                log('vr-hud-turn: app ' + (a ? a.dir : 'missing') + ' socket group=' + group +
+                    ' mode=' + (current.mode & 511).toString(8));
+            } catch (e) { log('vr-hud-turn: socket check: ' + e); }
+        }
+        refreshAccess();
+        setInterval(refreshAccess, APP_RETRY_MS);
     }, (e) => log('socket: ' + e));
 }
 

@@ -18,7 +18,7 @@ const MANIFEST = {
     proxies: {
         'de.bmw.body.Light': { attributes: { StatusFunctionsIndicators: 's', StatusFunctionsIndicators2: 's' }, instances: '1' },
         'de.bmw.infotainment.drivingexcitement.FES': { attributes: { statusFESVehicleDynamicSwitchHMI: 'rs' }, instances: '1' },
-        'de.bmw.infrastructure.VehicleInformation': { attributes: { statusGearboxDrive: 'rs', DataPowerTrain2: 'rs' }, instances: '1' },
+        'de.bmw.infrastructure.VehicleInformation': { attributes: { statusGearboxDrive: 's', DataPowerTrain2: 's' }, instances: '1' },
         'de.bmw.infotainment.vehicle.Vehicle2': { attributes: { statusCarSpeed2: 'rs' }, instances: '1' },
     },
 };
@@ -56,7 +56,12 @@ function generate(catalogPath, outDir, deps) {
             try {
                 const one = {}; one[iface] = candidate;
                 ifs = deps.generator.generate(db, { proxies: one });
-                break;
+                if (iface !== 'de.bmw.infrastructure.VehicleInformation') break;
+                // Some generators silently omit unavailable proxies.
+                const cfg = ifs && ifs[iface];
+                if (cfg && cfg.fields && Object.keys(candidate.attributes).some((f) => cfg.fields[f])) break;
+                ifs = null;
+                failure = new Error('no gearbox fields generated');
             } catch (e) { failure = e; }
         }
         if (!ifs) {
