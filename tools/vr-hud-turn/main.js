@@ -34,7 +34,7 @@ const control = require('./control');
 const { createRecorder } = require('./recorder');
 const { createShare } = require('./share');
 
-const VERSION = '0.2.5';
+const VERSION = '0.2.6';
 
 const LIGHT = 'de.bmw.body.Light';
 const FES = 'de.bmw.infotainment.drivingexcitement.FES';
@@ -297,7 +297,7 @@ function listenForApp(handle, findApp, log) {
                 const group = a ? a.gid : 0;
                 const current = fs.statSync(PATHS.sock);
                 if (current.gid !== group) fs.chownSync(PATHS.sock, 0, group);
-                log('vr-hud-turn: app ' + (a ? a.dir : 'missing') + ' socket group=' + group +
+                log('vr-hud-turn: app ' + (a ? a.name + ' ' + a.dir : 'missing') + ' socket group=' + group +
                     ' mode=' + (current.mode & 511).toString(8));
             } catch (e) { log('vr-hud-turn: socket check: ' + e); }
         }
@@ -324,7 +324,7 @@ function main() {
         start: (ClusterRender, binding) => {
             const client = new ClusterRender('vr-hud-turn');
             process.on('SIGTERM', () => { client.close(); process.exit(0); });
-            const findApp = () => appsettings.findApp(appsettings.OAP_ROOT, appsettings.APP_ID, fs);
+            const findApp = () => appsettings.findApp(appsettings.OAP_ROOT, appsettings.APP_ID, fs, log);
             return run({
                 cfg: loaded.config, client, someip: createSomeip(binding, PATHS.someipDir, fs.readFileSync, log),
                 now: monotonicMs, setTimeout, clearTimeout, log,
